@@ -1,0 +1,508 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>哈喽卧得</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <script src="https://unpkg.com/vue@3/dist/vue.global.js"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        skyBlue: '#7CB9FF',
+                        skyDeep: '#5BA4FF',
+                        accent: '#FFFFFF',
+                    },
+                    borderRadius: { 'bubble': '2rem' }
+                }
+            }
+        }
+    </script>
+    <style type="text/tailwindcss">
+        @layer utilities {
+            .bg-sky-gradient { background: linear-gradient(180deg, #8FC8FF 0%, #7CB9FF 100%); }
+            .lang-bubble {
+                @apply px-4 py-1.5 rounded-full text-sm font-medium transition-all;
+                background: rgba(255, 255, 255, 0.3);
+                color: white;
+                backdrop-filter: blur(4px);
+            }
+            .lang-bubble.active { @apply bg-white text-skyBlue shadow-lg; }
+            .auth-tab { @apply flex-1 py-3 rounded-2xl text-lg font-bold transition-all; }
+            .auth-tab.active { @apply bg-white text-skyBlue shadow-md; }
+            .auth-tab.inactive {
+                background: rgba(255, 255, 255, 0.15);
+                @apply text-white/80;
+            }
+            .floating { animation: float 4s ease-in-out infinite; }
+            @keyframes float {
+                0%, 100% { transform: translateY(0); }
+                50% { transform: translateY(-10px); }
+            }
+            [v-cloak] { display: none; }
+            
+            /* 隐藏滚动条但保留滚动功能 */
+            .no-scrollbar::-webkit-scrollbar { display: none; }
+            .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+        }
+    </style>
+</head>
+<body class="bg-slate-100 font-sans overflow-hidden">
+    <div id="app" v-cloak :dir="currentLang === 'ar' ? 'rtl' : 'ltr'">
+        <div class="max-w-md mx-auto h-screen flex flex-col relative overflow-hidden shadow-2xl">
+            
+            <!-- 1. 认证页面 -->
+            <transition name="fade">
+                <div v-if="!isLoggedIn" class="absolute inset-0 z-50 bg-sky-gradient flex flex-col items-center pt-12 px-6">
+                    
+                    <div class="w-32 h-32 mb-6 floating">
+                        <img :src="appLogo" alt="Logo" class="w-full h-full object-contain rounded-full border-4 border-white/30 shadow-2xl" onerror="this.src='https://via.placeholder.com/128/7CB9FF/FFFFFF?text=HLWD'">
+                    </div>
+
+                    <h1 class="text-4xl font-bold text-white tracking-wider mb-1">{{ t('login.title') }}</h1>
+                    <p class="text-white/80 text-sm font-medium tracking-widest mb-8">{{ t('login.slogan') }}</p>
+
+                    <div class="flex flex-wrap justify-center gap-2 mb-10" :dir="'ltr'">
+                        <button v-for="(val, key) in languageOptions" :key="val" 
+                                @click="currentLang = val"
+                                :class="['lang-bubble', currentLang === val ? 'active' : '']">
+                            {{ key }}
+                        </button>
+                    </div>
+
+                    <div class="w-full flex p-1 bg-white/10 rounded-3xl mb-8">
+                        <button @click="authMode = 'login'" :class="['auth-tab', authMode === 'login' ? 'active' : 'inactive']">{{ t('login.login') }}</button>
+                        <button @click="authMode = 'register'" :class="['auth-tab', authMode === 'register' ? 'active' : 'inactive']">{{ t('login.register') }}</button>
+                    </div>
+
+                    <div class="w-full bg-white rounded-3xl p-6 shadow-xl space-y-4">
+                        <div v-if="authMode === 'login'" class="space-y-4">
+                            <input v-model="loginForm.username" type="text" :placeholder="t('login.username')" class="w-full bg-slate-50 border-0 rounded-2xl py-4 px-6 text-slate-600 outline-none">
+                            <input v-model="loginForm.password" type="password" :placeholder="t('login.password')" class="w-full bg-slate-50 border-0 rounded-2xl py-4 px-6 text-slate-600 outline-none">
+                            <div class="flex justify-between items-center px-2">
+                                <label class="flex items-center gap-2 text-xs text-slate-400 font-medium cursor-pointer">
+                                    <input type="checkbox" v-model="rememberMe" class="rounded text-skyBlue border-slate-200"> {{ t('login.rememberMe') }}
+                                </label>
+                                <span class="text-xs text-skyBlue font-bold cursor-pointer">{{ t('login.forgotPassword') }}</span>
+                            </div>
+                            <button @click="doLogin" class="w-full bg-skyBlue text-white py-4 rounded-2xl font-bold shadow-lg active:scale-95 transition-all">{{ t('login.enterBtn') }}</button>
+                        </div>
+                        <div v-else class="space-y-4">
+                            <input v-model="regForm.username" type="text" :placeholder="t('login.setNickname')" class="w-full bg-slate-50 border-0 rounded-2xl py-4 px-6 text-slate-600 outline-none">
+                            <input v-model="regForm.phone" type="number" :placeholder="t('login.phone')" class="w-full bg-slate-50 border-0 rounded-2xl py-4 px-6 text-slate-600 outline-none">
+                            <input v-model="regForm.password" type="password" :placeholder="t('login.setPassword')" class="w-full bg-slate-50 border-0 rounded-2xl py-4 px-6 text-slate-600 outline-none">
+                            <div class="px-2">
+                                <label class="flex items-start gap-2 text-[10px] text-slate-400 leading-normal cursor-pointer">
+                                    <input type="checkbox" v-model="agreeTerms" class="mt-0.5 rounded text-skyBlue border-slate-200">
+                                    <span>{{ t('login.agreeTerms') }} <span class="text-skyBlue font-bold">{{ t('login.userAgreement') }}</span> {{ t('login.and') }} <span class="text-skyBlue font-bold">{{ t('login.privacyPolicy') }}</span></span>
+                                </label>
+                            </div>
+                            <button @click="doLogin" class="w-full bg-skyBlue text-white py-4 rounded-2xl font-bold shadow-lg active:scale-95 transition-all">{{ t('login.registerBtn') }}</button>
+                        </div>
+                    </div>
+                </div>
+            </transition>
+
+            <!-- 2. 主程序页面 -->
+            <div v-if="isLoggedIn" class="flex flex-col h-full bg-slate-50">
+                
+                <header class="px-6 pt-8 pb-4 flex justify-between items-center bg-slate-50 relative z-10">
+                    <div class="flex items-center gap-3">
+                        <i :class="['fas text-skyBlue text-xl', getTabIcon(activeTab)]"></i>
+                        <h2 class="text-2xl font-black text-slate-800 tracking-tight">{{ getPageTitle() }}</h2>
+                    </div>
+                    <img v-if="user.avatar" :src="user.avatar" class="w-10 h-10 rounded-full shadow-sm border-2 border-white object-cover">
+                    <div v-else class="w-10 h-10 rounded-full shadow-sm border-2 border-white bg-skyBlue text-white flex items-center justify-center font-bold">{{ user.nickname[0] }}</div>
+                </header>
+
+                <main class="flex-1 overflow-y-auto px-5 pb-24">
+                    
+                    <!-- 动态分享世界 (已收到的美好祝福) -->
+                    <div v-if="activeTab === 'share'" class="space-y-4 animate-in fade-in duration-300">
+                        
+                        <div class="relative shadow-sm rounded-2xl bg-white border border-slate-100 flex items-center px-4 py-1.5 focus-within:border-skyBlue/30 focus-within:ring-2 focus-within:ring-skyBlue/10 transition-all">
+                            <i class="fas fa-search text-skyBlue text-lg"></i>
+                            <input type="text" :placeholder="t('common.search')" class="w-full bg-transparent border-0 py-3 px-4 outline-none text-sm text-slate-700 font-medium">
+                        </div>
+
+                        <div v-for="post in sharePosts" :key="post.id" class="bg-white rounded-[2rem] p-5 shadow-sm border border-slate-100">
+                            <div class="flex items-center gap-3 mb-3">
+                                <div class="w-10 h-10 rounded-full bg-slate-100 overflow-hidden shadow-sm">
+                                    <img :src="post.avatar" class="w-full h-full object-cover">
+                                </div>
+                                <div class="flex-1">
+                                    <h4 class="text-sm font-bold text-slate-700">{{ post.nickname }}</h4>
+                                    <p class="text-[10px] text-slate-400">{{ post.time }} · {{ post.location }}</p>
+                                </div>
+                            </div>
+                            <p class="text-xs text-slate-600 leading-relaxed mb-4">"{{ post.content }}"</p>
+                            
+                            <div class="grid grid-cols-3 gap-2 mb-4" v-if="post.images && post.images.length > 0">
+                                <div v-for="(img, imgIndex) in post.images" :key="imgIndex" class="aspect-square bg-slate-100 rounded-xl overflow-hidden shadow-sm">
+                                    <img :src="img" class="w-full h-full object-cover">
+                                </div>
+                            </div>
+                            
+                            <div class="flex justify-between items-center mt-2 pt-3 border-t border-slate-50">
+                                <span class="text-[10px] text-skyBlue font-bold bg-skyBlue/10 px-2 py-1 rounded-lg">{{ post.tag }}</span>
+                                <div class="flex gap-4 items-center">
+                                    <button class="flex items-center gap-1 text-slate-400 hover:text-pink-400 transition-colors">
+                                        <i class="fas fa-heart text-sm"></i> <span class="text-[10px] font-bold">{{ post.likes }}</span>
+                                    </button>
+                                    <button class="flex items-center gap-1 text-slate-400 hover:text-skyBlue transition-colors">
+                                        <i class="fas fa-comment text-sm"></i> <span class="text-[10px] font-bold">{{ post.comments }}</span>
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- 发起心愿 (发布需求) -->
+                    <div v-if="activeTab === 'post'" class="animate-in fade-in duration-300 space-y-4">
+                        
+                        <div class="bg-white rounded-[2rem] p-6 shadow-sm border border-slate-100">
+                            <h3 class="text-sm font-bold text-slate-800 mb-5 flex items-center gap-2">
+                                <i class="fas fa-globe-americas text-skyBlue text-lg"></i> 期待的远方
+                            </h3>
+                            
+                            <div class="space-y-5">
+                                <div>
+                                    <label class="text-xs font-bold text-slate-500 mb-2 block">我想收到来自哪里的祝福？</label>
+                                    <div class="relative bg-slate-50 rounded-2xl focus-within:ring-2 focus-within:ring-skyBlue/20 transition-all border border-transparent focus-within:border-skyBlue/30">
+                                        <i class="fas fa-search absolute left-4 top-1/2 -translate-y-1/2 text-slate-400"></i>
+                                        <select v-model="postForm.location" class="w-full bg-transparent border-0 py-3.5 pl-11 pr-10 text-sm text-slate-700 outline-none appearance-none cursor-pointer font-medium">
+                                            <option value="" disabled>搜索或下拉选择地点...</option>
+                                            <option v-for="loc in helpLocations" :key="loc" :value="loc">{{loc}}</option>
+                                        </select>
+                                        <i class="fas fa-chevron-down absolute right-4 top-1/2 -translate-y-1/2 text-slate-300 text-xs pointer-events-none"></i>
+                                    </div>
+                                </div>
+
+                                <div>
+                                    <label class="text-xs font-bold text-slate-500 mb-2 block">我想要的祝福语言</label>
+                                    <div class="relative bg-slate-50 rounded-2xl focus-within:ring-2 focus-within:ring-skyBlue/20 transition-all border border-transparent focus-within:border-skyBlue/30">
+                                        <i class="fas fa-language absolute left-4 top-1/2 -translate-y-1/2 text-slate-400"></i>
+                                        <select v-model="postForm.lang" class="w-full bg-transparent border-0 py-3.5 pl-11 pr-10 text-sm text-slate-700 outline-none appearance-none cursor-pointer font-medium">
+                                            <option v-for="l in languages" :key="l" :value="l">{{l}}</option>
+                                        </select>
+                                        <i class="fas fa-chevron-down absolute right-4 top-1/2 -translate-y-1/2 text-slate-300 text-xs pointer-events-none"></i>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="bg-white rounded-[2rem] p-6 shadow-sm border border-slate-100">
+                            <h3 class="text-sm font-bold text-slate-800 mb-4 flex items-center gap-2">
+                                <i class="fas fa-envelope-open-text text-skyBlue text-lg"></i> 心愿内容
+                            </h3>
+                            <textarea v-model="postForm.content" rows="4" placeholder="例如：明天是我最好朋友的生日，我想收集世界各地的生日快乐歌给她一个惊喜..." class="w-full bg-slate-50 border border-transparent rounded-2xl p-4 text-sm text-slate-700 outline-none resize-none focus:ring-2 focus:ring-skyBlue/20 focus:border-skyBlue/30 transition-all leading-relaxed"></textarea>
+                        </div>
+
+                        <div class="bg-white rounded-[2rem] p-6 shadow-sm border border-slate-100 text-center">
+                            <h3 class="text-sm font-bold text-slate-800 mb-2 flex items-center justify-center gap-2">
+                                <i class="fas fa-microphone-alt text-skyBlue text-lg"></i> 声音示范
+                            </h3>
+                            <p class="text-xs text-slate-400 mb-6 leading-relaxed">如果你希望听到用母语发音的祝福<br>可以录制一段发音示范给提供帮助的人</p>
+                            
+                            <div class="flex flex-col items-center gap-3">
+                                <button @mousedown="isRecording = true" @mouseup="isRecording = false" @mouseleave="isRecording = false"
+                                        @touchstart="isRecording = true" @touchend="isRecording = false"
+                                        class="w-20 h-20 rounded-full flex items-center justify-center transition-all duration-300 shadow-xl"
+                                        :class="isRecording ? 'bg-red-400 scale-110 shadow-red-200' : 'bg-skyBlue shadow-skyBlue/30 text-white hover:scale-105'">
+                                    <i class="fas fa-microphone text-2xl"></i>
+                                </button>
+                                <p class="text-[10px] font-bold tracking-widest uppercase transition-colors"
+                                   :class="isRecording ? 'text-red-400' : 'text-slate-300'">
+                                    {{ isRecording ? '松开停止录制' : '长按录制示范发音' }}
+                                </p>
+                            </div>
+                        </div>
+
+                        <button @click="doSubmit" class="w-full bg-slate-800 text-white py-4 rounded-full font-bold shadow-xl shadow-slate-300 active:scale-95 transition-all text-sm tracking-wide mt-2">
+                            发布请求 <i class="fas fa-paper-plane ml-1"></i>
+                        </button>
+                    </div>
+
+                    <!-- 互助广场 (供给端筛选与列表) -->
+                    <div v-if="activeTab === 'help'" class="animate-in fade-in duration-300 space-y-4">
+                        
+                        <!-- 智能匹配筛选器 -->
+                        <div class="bg-white rounded-[2rem] p-5 shadow-sm border border-slate-100 grid grid-cols-2 gap-4 sticky top-0 z-20">
+                            <!-- 语言筛选 -->
+                            <div class="relative">
+                                <label class="text-[10px] font-bold text-skyBlue uppercase mb-1 block tracking-wider">我能提供的语言</label>
+                                <div class="bg-slate-50 rounded-xl flex items-center px-3 py-2.5 border border-transparent focus-within:border-skyBlue/30 transition-colors">
+                                    <i class="fas fa-comment-dots text-slate-400 mr-2 text-xs"></i>
+                                    <select v-model="helpFilters.lang" class="w-full bg-transparent border-0 text-sm font-bold text-slate-700 outline-none appearance-none cursor-pointer">
+                                        <option v-for="l in languages" :key="l" :value="l">{{l}}</option>
+                                    </select>
+                                    <i class="fas fa-chevron-down text-slate-300 text-[10px] pointer-events-none"></i>
+                                </div>
+                            </div>
+                            <!-- 地区筛选 -->
+                            <div class="relative">
+                                <label class="text-[10px] font-bold text-skyBlue uppercase mb-1 block tracking-wider">目标地区寻找</label>
+                                <div class="bg-slate-50 rounded-xl flex items-center px-3 py-2.5 border border-transparent focus-within:border-skyBlue/30 transition-colors">
+                                    <i class="fas fa-map-marker-alt text-slate-400 mr-2 text-xs"></i>
+                                    <select v-model="helpFilters.location" class="w-full bg-transparent border-0 text-sm font-bold text-slate-700 outline-none appearance-none cursor-pointer">
+                                        <option v-for="loc in helpLocations" :key="loc" :value="loc">{{loc}}</option>
+                                    </select>
+                                    <i class="fas fa-chevron-down text-slate-300 text-[10px] pointer-events-none"></i>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- 动态互助列表 -->
+                        <div v-if="filteredHelpRequests.length === 0" class="py-12 text-center text-slate-400 font-medium text-sm">
+                            <i class="fas fa-box-open text-4xl text-slate-200 mb-3 block"></i>
+                            暂时没有符合条件的求助信息哦
+                        </div>
+
+                        <div v-for="req in filteredHelpRequests" :key="req.id" class="bg-white rounded-3xl p-6 border border-slate-100 shadow-sm flex flex-col gap-4 transition-all hover:shadow-md">
+                            <div class="flex justify-between items-start">
+                                <div>
+                                    <h4 class="font-bold text-slate-800 text-base mb-1">{{ req.type }}</h4>
+                                    <div class="flex items-center gap-2">
+                                        <span class="text-[10px] font-bold text-skyBlue bg-skyBlue/10 px-2 py-0.5 rounded-md">需要: {{ req.lang }}</span>
+                                        <span class="text-[10px] font-medium text-slate-400"><i class="fas fa-location-arrow mr-1"></i>{{ req.distance || req.location }}</span>
+                                    </div>
+                                </div>
+                                <div class="w-10 h-10 rounded-full bg-slate-100 border border-white shadow-sm overflow-hidden flex-shrink-0">
+                                    <img :src="req.avatar" class="w-full h-full object-cover">
+                                </div>
+                            </div>
+                            
+                            <div class="bg-slate-50 p-4 rounded-2xl relative">
+                                <i class="fas fa-quote-left absolute top-3 left-3 text-slate-200 text-lg"></i>
+                                <p class="text-xs text-slate-600 leading-relaxed font-medium pl-6">"{{ req.content }}"</p>
+                            </div>
+                            
+                            <div class="flex items-center justify-between mt-1">
+                                <span class="text-[10px] font-bold text-slate-400">请求来自: {{ req.nickname }}</span>
+                                <button class="bg-slate-800 text-white text-xs px-6 py-3 rounded-2xl font-bold hover:bg-skyBlue active:scale-95 transition-all shadow-lg shadow-slate-200">
+                                    <i class="fas fa-microphone-lines mr-1"></i> 提供帮助
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- 个人主页 -->
+                    <div v-if="activeTab === 'profile'" class="space-y-6">
+                        <div class="bg-white rounded-[3rem] p-10 flex flex-col items-center text-center shadow-md border border-slate-100 relative overflow-hidden">
+                            
+                            <button class="absolute top-6 right-6 w-10 h-10 bg-slate-50 rounded-full flex items-center justify-center text-slate-400 hover:text-skyBlue transition-colors shadow-sm border border-slate-100 z-20 cursor-pointer">
+                                <i class="fas fa-bell text-lg"></i>
+                                <span class="absolute top-2 right-2 w-2.5 h-2.5 bg-red-400 rounded-full border-2 border-white"></span>
+                            </button>
+
+                            <div class="absolute top-0 right-0 w-32 h-32 bg-skyBlue opacity-5 rounded-full -translate-y-1/2 translate-x-1/2"></div>
+                            
+                            <div class="w-24 h-24 rounded-full bg-skyBlue p-1 mb-4 shadow-xl z-10">
+                                <div class="w-full h-full rounded-full bg-white flex items-center justify-center text-3xl font-black text-skyBlue overflow-hidden">
+                                    <img v-if="user.avatar" :src="user.avatar" class="w-full h-full object-cover">
+                                    <span v-else>{{ user.nickname[0] }}</span>
+                                </div>
+                            </div>
+                            <h2 class="text-2xl font-bold text-slate-800 z-10">{{ user.nickname }}</h2>
+                            <p class="text-xs text-slate-400 font-medium mt-1 z-10">ID: {{ user.userId }}</p>
+                            <div class="flex gap-4 mt-6 z-10">
+                                <div class="flex flex-col"><span class="text-xl font-bold text-skyBlue italic">12</span><span class="text-[10px] font-bold text-slate-400">{{ t('profile.myRequests') }}</span></div>
+                                <div class="w-px h-8 bg-slate-100"></div>
+                                <div class="flex flex-col"><span class="text-xl font-bold text-skyBlue italic">85</span><span class="text-[10px] font-bold text-slate-400">{{ t('profile.myHelps') }}</span></div>
+                            </div>
+                        </div>
+
+                        <div class="space-y-3">
+                            <div v-for="m in profileMenu" :key="m.key" class="bg-white rounded-2xl p-5 flex items-center justify-between shadow-sm active:scale-95 transition-all border border-slate-50">
+                                <div class="flex items-center gap-4">
+                                    <div class="w-10 h-10 rounded-xl bg-slate-50 flex items-center justify-center text-skyBlue"><i :class="m.icon"></i></div>
+                                    <span class="text-sm font-bold text-slate-600">{{ t('profile.'+m.key) }}</span>
+                                </div>
+                                <i class="fas fa-chevron-right text-slate-200 text-xs"></i>
+                            </div>
+                        </div>
+                        <button @click="isLoggedIn = false" class="w-full py-4 text-slate-300 text-sm font-bold">退出登录 / {{ t('login.logout') || 'Logout' }}</button>
+                    </div>
+                </main>
+
+                <!-- 悬浮导航栏 -->
+                <div class="absolute bottom-6 left-8 right-8 z-50">
+                    <nav class="bg-white/90 backdrop-blur-md rounded-[2rem] px-6 py-4 shadow-2xl flex justify-around items-center border border-white/50">
+                        <div v-for="tab in ['share', 'post', 'help', 'profile']" :key="tab" 
+                             @click="activeTab = tab"
+                             :class="['flex flex-col items-center gap-1 transition-all duration-300 cursor-pointer', activeTab === tab ? 'text-skyBlue scale-110' : 'text-slate-300']">
+                            <i :class="['fas text-lg', getTabIcon(tab)]"></i>
+                            <span class="text-[8px] font-black uppercase tracking-tighter">{{ t('home.' + tab) }}</span>
+                        </div>
+                    </nav>
+                </div>
+            </div>
+
+        </div>
+    </div>
+
+    <script>
+        const { createApp, ref, reactive, computed } = Vue;
+
+        createApp({
+            setup() {
+                const isLoggedIn = ref(false);
+                const authMode = ref('login');
+                const activeTab = ref('help'); // 默认展示修改的页面，方便查看效果
+                const currentLang = ref('zh-CN');
+                const isRecording = ref(false);
+                const rememberMe = ref(false);
+                const agreeTerms = ref(false);
+
+                // 1. App 图标已修改为 hlwd.png
+                const appLogo = ref('hlwd.png');
+
+                // 2. 用户的头像路径已修改为 hlwd.png
+                const user = reactive({ 
+                    userId: '1037666', 
+                    nickname: '哈喽卧得', 
+                    avatar: 'hlwd.png' 
+                });
+
+                const languageOptions = { "你好": "zh-CN", "Hello": "en", "Hola": "es", "こんにちは": "ja", "مرحبا": "ar" };
+                
+                const i18n = {
+                    "zh-CN": {
+                        "login": { "title": "哈喽卧得", "slogan": "Hello World · 唾手可得", "login": "登录", "register": "注册", "username": "请输入用户名或手机号", "password": "请输入密码", "setNickname": "设置用户名", "phone": "输入手机号", "setPassword": "设置密码", "rememberMe": "记住登录状态", "forgotPassword": "忘记密码？", "agreeTerms": "我已阅读并同意", "userAgreement": "用户协议", "and": "及", "privacyPolicy": "隐私政策", "enterBtn": "进入世界", "registerBtn": "注册并进入", "logout": "退出登录" },
+                        "home": { "profile": "我的", "share": "分享", "post": "发布", "help": "互助" },
+                        "profile": { "personalInfo": "个人资料", "myRequests": "求助记录", "myHelps": "我的帮助", "settings": "系统偏好" },
+                        "common": { "search": "搜索全球祝福内容..." }
+                    },
+                    "en": {
+                        "login": { "title": "HelloWorld", "slogan": "World Within Reach", "login": "Sign In", "register": "Sign Up", "username": "Username or Phone", "password": "Password", "setNickname": "Set Username", "phone": "Phone Number", "setPassword": "Set Password", "rememberMe": "Remember me", "forgotPassword": "Forgot Password?", "agreeTerms": "I agree to the", "userAgreement": "Terms", "and": "&", "privacyPolicy": "Privacy", "enterBtn": "Enter", "registerBtn": "Join & Enter", "logout": "Log Out" },
+                        "home": { "profile": "Profile", "share": "Share", "post": "Post", "help": "Help" },
+                        "profile": { "personalInfo": "Personal Info", "myRequests": "My Requests", "myHelps": "My Helps", "settings": "Settings" },
+                        "common": { "search": "Search global blessings..." }
+                    },
+                    "es": {
+                        "login": { "title": "HolaMundo", "slogan": "El Mundo a tu Alcance", "login": "Entrar", "register": "Registro", "username": "Usuario o Teléfono", "password": "Contraseña", "setNickname": "Crear Usuario", "phone": "Teléfono", "setPassword": "Crear Contraseña", "rememberMe": "Recordarme", "forgotPassword": "¿Olvidó su contraseña?", "agreeTerms": "Acepto los", "userAgreement": "Términos", "and": "y", "privacyPolicy": "Privacidad", "enterBtn": "Entrar", "registerBtn": "Únete", "logout": "Cerrar sesión" },
+                        "home": { "profile": "Perfil", "share": "Compartir", "post": "Publicar", "help": "Ayuda" },
+                        "profile": { "personalInfo": "Info Personal", "myRequests": "Mis Peticiones", "myHelps": "Mis Ayudas", "settings": "Ajustes" },
+                        "common": { "search": "Buscar bendiciones..." }
+                    },
+                    "ja": {
+                        "login": { "title": "ハローワールド", "slogan": "世界を身近に", "login": "ログイン", "register": "登録", "username": "ユーザー名 / 電話番号", "password": "パスワード", "setNickname": "ユーザー名を設定", "phone": "電話番号", "setPassword": "パスワードを設定", "rememberMe": "記憶する", "forgotPassword": "パスワードを忘れた", "agreeTerms": "同意します：", "userAgreement": "利用規約", "and": "と", "privacyPolicy": "プライバシー", "enterBtn": "ログイン", "registerBtn": "登録して参加", "logout": "ログアウト" },
+                        "home": { "profile": "マイ", "share": "シェア", "post": "投稿", "help": "ヘルプ" },
+                        "profile": { "personalInfo": "個人情報", "myRequests": "リクエスト", "myHelps": "ヘルプ履歴", "settings": "設定" },
+                        "common": { "search": "祝福を検索..." }
+                    },
+                    "ar": {
+                        "login": { "title": "مرحبا بالعالم", "slogan": "العالم في متناول يدك", "login": "دخول", "register": "تسجيل", "username": "اسم المستخدم / الهاتف", "password": "كلمة المرور", "setNickname": "تعيين اسم المستخدم", "phone": "رقم الهاتف", "setPassword": "تعيين كلمة المرور", "rememberMe": "تذكرني", "forgotPassword": "نسيت كلمة المرور؟", "agreeTerms": "أوافق على", "userAgreement": "الشروط", "and": "و", "privacyPolicy": "الخصوصية", "enterBtn": "دخول", "registerBtn": "تسجيل وانضمام", "logout": "خروج" },
+                        "home": { "profile": "حسابي", "share": "مشاركة", "post": "نشر", "help": "مساعدة" },
+                        "profile": { "personalInfo": "معلوماتي", "myRequests": "طلباتي", "myHelps": "مساعداتي", "settings": "إعدادات" },
+                        "common": { "search": "البحث عن البركات..." }
+                    }
+                };
+
+                const profileMenu = [
+                    { key: 'personalInfo', icon: 'fas fa-user-circle' },
+                    { key: 'myRequests', icon: 'fas fa-clock-rotate-left' },
+                    { key: 'myHelps', icon: 'fas fa-hand-holding-heart' },
+                    { key: 'settings', icon: 'fas fa-cog' }
+                ];
+
+                const sharePosts = reactive([
+                    {
+                        id: 1, nickname: "星辰大海", avatar: "https://i.pravatar.cc/150?u=sydney", location: "悉尼, 澳大利亚", time: "10分钟前", tag: "# 求学激励",
+                        content: "在悉尼赶Due最崩溃的时候，收到了来自东京、巴黎和老家北京的陌生人们发来的鼓励视频！听到大家用不同语言对我说'加油'，真的瞬间泪目。谢谢这个温暖的世界，我已经充满力量啦！💪✨",
+                        images: ["https://images.unsplash.com/photo-1513258496099-48168024aec0?w=200&h=200&fit=crop", "https://images.unsplash.com/photo-1517673132405-a56a62b18caf?w=200&h=200&fit=crop", "https://images.unsplash.com/photo-1522202176988-66273c2fd55f?w=200&h=200&fit=crop"],
+                        likes: 342, comments: 56
+                    },
+                    {
+                        id: 2, nickname: "苏菲与杰克", avatar: "https://i.pravatar.cc/150?u=wedding", location: "圣托里尼, 希腊", time: "2小时前", tag: "# 婚礼祝福",
+                        content: "我们的婚礼圆满礼成！最特别的环节是播放了在'哈喽卧得'上收集到的、来自五大洲12个不同国家的素人祝福视频。当那些不同肤色、不同口音的朋友祝我们新婚快乐时，全场的宾客都感动了。谢谢你们让我们的婚礼如此独一无二！💍🕊️",
+                        images: ["https://images.unsplash.com/photo-1511285560929-80b456fea0bc?w=200&h=200&fit=crop", "https://images.unsplash.com/photo-1519225421980-715cb0215aed?w=200&h=200&fit=crop", "https://images.unsplash.com/photo-1544078754-0a3ce160d5b8?w=200&h=200&fit=crop"],
+                        likes: 899, comments: 128
+                    },
+                    {
+                        id: 3, nickname: "背包客老麦", avatar: "https://i.pravatar.cc/150?u=iceland", location: "雷克雅未克, 冰岛", time: "5小时前", tag: "# 生日祝福",
+                        content: "一个人在冰岛跨过30岁生日，原本以为会很孤单。没想到昨晚在App上收到了几十条来自世界各地的生日歌！特别是那位用当地语言为我唱生日快乐歌的小女孩，太治愈了。感恩这份跨越千山万水的温暖。🎂🌍",
+                        images: ["https://images.unsplash.com/photo-1520769945061-0a448c463865?w=200&h=200&fit=crop", "https://images.unsplash.com/photo-1551024739-78e9d60c45ca?w=200&h=200&fit=crop", "https://images.unsplash.com/photo-1516132006923-d015121402fd?w=200&h=200&fit=crop"],
+                        likes: 521, comments: 92
+                    }
+                ]);
+
+                // 统一的语言和地点选项库
+                const languages = ["不限语言", "英语", "法语", "日语", "韩语", "西班牙语", "阿拉伯语", "俄语", "中文"];
+                const helpLocations = ["自动定位", "全球任意角落", "巴黎, 法国", "伦敦, 英国", "东京, 日本", "纽约, 美国", "雷克雅未克, 冰岛", "北京, 中国", "马德里, 西班牙"];
+                const blessingTypes = ["生日祝福", "节日祝福", "求学激励", "婚礼祝福", "日常关怀"];
+
+                // 供求状态
+                const loginForm = reactive({ username: '', password: '' });
+                const regForm = reactive({ username: '', phone: '', password: '' });
+                const postForm = reactive({ location: '全球任意角落', lang: '英语', content: '' });
+
+                // 互助广场过滤器和数据源
+                const helpFilters = reactive({ lang: '不限语言', location: '自动定位' });
+                const allHelpRequests = reactive([
+                    {
+                        id: 'r1', nickname: "浪漫老头儿", avatar: "https://i.pravatar.cc/150?u=oldman", 
+                        type: "金婚惊喜", lang: "西班牙语", location: "纽约, 美国", distance: "全球",
+                        content: "我和老伴下个月要去马德里过金婚纪念日。我这辈子没对她说过什么浪漫的话，这次想偷偷学一句最地道的西班牙语情话给她个惊喜。求母语者帮忙录音示范一下发音，感激不尽！"
+                    },
+                    {
+                        id: 'r2', nickname: "阳光小学王老师", avatar: "https://i.pravatar.cc/150?u=teacher", 
+                        type: "日常关怀", lang: "阿拉伯语", location: "巴黎, 法国", distance: "附近 3.2km",
+                        content: "班上新转来一位由于战乱随父母搬来的叙利亚小朋友，他看起来很没有安全感。我想在明天的迎新会上，用纯正的阿拉伯语对他说一句'欢迎你，这里是你的新家'。怕发音不准闹笑话，急求指导！"
+                    },
+                    {
+                        id: 'r3', nickname: "电竞少女阿狸", avatar: "https://i.pravatar.cc/150?u=gamer", 
+                        type: "高燃激励", lang: "日语", location: "北京, 中国", distance: "全球",
+                        content: "我们的游戏战队经历了三年终于拿下了跨服赛的总冠军！为了剪辑战队纪念视频，想请一位日本本地的声优感朋友帮我们用最热血的动漫腔录制一句'我们是世界第一！'作为片头！"
+                    },
+                    {
+                        id: 'r4', nickname: "努力的求职者", avatar: "https://i.pravatar.cc/150?u=student", 
+                        type: "面试祈福", lang: "英语", location: "伦敦, 英国", distance: "附近 1.5km",
+                        content: "我下周要去参加一个对我至关重要的跨国企业终面。想收集一段带有纯正伦敦街头背景音（最好能听到双层巴士或者大本钟钟声）加上伦敦腔的 'Good Luck'，希望能给我带来好运！"
+                    }
+                ]);
+
+                // 互助广场的自动过滤逻辑
+                const filteredHelpRequests = computed(() => {
+                    return allHelpRequests.filter(req => {
+                        const langMatch = helpFilters.lang === '不限语言' || req.lang === helpFilters.lang;
+                        // 因为是模拟数据，这里为了保证大家能看到内容，自动定位/全球就不作严格地址限制，若是具体城市则精准匹配
+                        const locMatch = helpFilters.location === '自动定位' || helpFilters.location === '全球任意角落' || req.location.includes(helpFilters.location.split(',')[0]);
+                        return langMatch && locMatch;
+                    });
+                });
+
+                const t = (path) => {
+                    const keys = path.split('.');
+                    let res = i18n[currentLang.value] || i18n['zh-CN'];
+                    for(const k of keys) res = res?.[k];
+                    return res || path;
+                };
+
+                const doLogin = () => isLoggedIn.value = true;
+                const doSubmit = () => { alert('心愿已起飞！'); activeTab.value = 'share'; };
+                
+                const getTabIcon = (tab) => {
+                    const icons = { share: 'fa-globe-asia', post: 'fa-add', help: 'fa-handshake-angle', profile: 'fa-user' };
+                    return icons[tab];
+                };
+
+                const getPageTitle = () => {
+                    return t('home.' + activeTab.value);
+                };
+
+                return {
+                    isLoggedIn, authMode, activeTab, currentLang, t, languageOptions,
+                    loginForm, regForm, postForm, user, rememberMe, agreeTerms,
+                    isRecording, profileMenu, sharePosts, languages, helpLocations, blessingTypes,
+                    helpFilters, filteredHelpRequests, appLogo,
+                    doLogin, doSubmit, getTabIcon, getPageTitle
+                };
+            }
+        }).mount('#app');
+    </script>
+</body>
+</html>
